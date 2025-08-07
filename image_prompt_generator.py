@@ -1,16 +1,13 @@
-import openai
 from typing import List, Dict
 import re
-from config import OPENAI_API_KEY
+from llm_client import LLMClient
 
 
 class ImagePromptGenerator:
     """Generate detailed image prompts for AI art generation based on article content."""
     
     def __init__(self):
-        if not OPENAI_API_KEY:
-            raise ValueError("OpenAI API key not found. Please set OPENAI_API_KEY in your environment.")
-        openai.api_key = OPENAI_API_KEY
+        self.llm_client = LLMClient()
     
     def generate_prompts(self, title: str, bullet_points: List[Dict[str, str]]) -> Dict[str, str]:
         """Generate image prompts for hero slide and each bullet point."""
@@ -33,17 +30,14 @@ class ImagePromptGenerator:
     def _generate_hero_prompt(self, title: str) -> str:
         """Generate a hero image prompt based on the article title."""
         try:
-            response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+            prompt = self.llm_client.chat_completion(
                 messages=[
                     {"role": "system", "content": "You are an expert at creating detailed image prompts for DALL-E and Midjourney. You specialize in creating visually striking, Instagram-worthy images."},
                     {"role": "user", "content": self._build_hero_prompt_request(title)}
                 ],
                 max_tokens=200,
                 temperature=0.8
-            )
-            
-            prompt = response.choices[0].message.content.strip()
+            ).strip()
             return self._enhance_prompt(prompt, "hero")
             
         except Exception as e:
@@ -53,17 +47,14 @@ class ImagePromptGenerator:
     def _generate_bullet_prompt(self, bullet: Dict[str, str]) -> str:
         """Generate an image prompt for a specific bullet point."""
         try:
-            response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+            prompt = self.llm_client.chat_completion(
                 messages=[
                     {"role": "system", "content": "You are an expert at creating detailed image prompts for DALL-E and Midjourney. Create visually appealing images that complement text content for social media."},
                     {"role": "user", "content": self._build_bullet_prompt_request(bullet)}
                 ],
                 max_tokens=150,
                 temperature=0.8
-            )
-            
-            prompt = response.choices[0].message.content.strip()
+            ).strip()
             return self._enhance_prompt(prompt, "content")
             
         except Exception as e:

@@ -1,17 +1,15 @@
-import openai
 from typing import List, Dict
 import json
 import re
-from config import OPENAI_API_KEY, MAX_BULLET_POINTS, MIN_BULLET_POINTS, MAX_WORDS_PER_BULLET
+from config import MAX_BULLET_POINTS, MIN_BULLET_POINTS, MAX_WORDS_PER_BULLET
+from llm_client import LLMClient
 
 
 class ContentSummarizer:
     """Generate Instagram-friendly bullet point summaries from article content."""
     
     def __init__(self):
-        if not OPENAI_API_KEY:
-            raise ValueError("OpenAI API key not found. Please set OPENAI_API_KEY in your environment.")
-        openai.api_key = OPENAI_API_KEY
+        self.llm_client = LLMClient()
     
     def create_bullet_summary(self, title: str, content: str) -> List[Dict[str, str]]:
         """Create 4-5 key bullet points summarizing the article."""
@@ -19,8 +17,7 @@ class ContentSummarizer:
         prompt = self._build_summarization_prompt(title, content)
         
         try:
-            response = openai.ChatCompletion.create(
-                model="gpt-3.5-turbo",
+            summary_text = self.llm_client.chat_completion(
                 messages=[
                     {"role": "system", "content": "You are an expert content creator specializing in Instagram content. You create engaging, shareable summaries that capture attention."},
                     {"role": "user", "content": prompt}
@@ -28,8 +25,6 @@ class ContentSummarizer:
                 max_tokens=800,
                 temperature=0.7
             )
-            
-            summary_text = response.choices[0].message.content
             bullet_points = self._parse_bullet_points(summary_text)
             
             # Validate and clean bullet points

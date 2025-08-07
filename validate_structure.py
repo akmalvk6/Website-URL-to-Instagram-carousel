@@ -39,6 +39,7 @@ def main():
     core_files = [
         ("requirements.txt", "Requirements file"),
         ("config.py", "Configuration module"),
+        ("llm_client.py", "LLM client module"),
         ("article_extractor.py", "Article extractor module"),
         ("content_summarizer.py", "Content summarizer module"),
         ("image_prompt_generator.py", "Image prompt generator module"),
@@ -46,6 +47,7 @@ def main():
         ("slide_designer.py", "Slide designer module"),
         ("instagram_content_creator.py", "Main orchestrator module"),
         ("example_usage.py", "Example usage script"),
+        ("SETUP_GUIDE.md", "Setup guide"),
         (".env.example", "Environment template"),
         ("README.md", "Documentation"),
     ]
@@ -62,6 +64,7 @@ def main():
     # Check Python syntax for modules
     python_modules = [
         "config.py",
+        "llm_client.py",
         "article_extractor.py", 
         "content_summarizer.py",
         "image_prompt_generator.py",

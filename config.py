@@ -5,6 +5,16 @@ load_dotenv()
 
 # API Configuration
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
+HUGGINGFACE_API_KEY = os.getenv('HUGGINGFACE_API_KEY')
+GOOGLE_API_KEY = os.getenv('GOOGLE_API_KEY')
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY')
+
+# LLM Provider Selection
+LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'openai').lower()  # openai, huggingface, google, anthropic, ollama
+
+# Ollama Configuration (for local models)
+OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')
+OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama2')  # llama2, mistral, codellama, etc.
 
 # Image Generation Settings
 IMAGE_WIDTH = 1080

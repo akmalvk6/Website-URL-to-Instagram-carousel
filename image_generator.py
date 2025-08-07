@@ -1,19 +1,17 @@
-import openai
 import requests
 from typing import Dict, List
 import os
 from PIL import Image
 import time
-from config import OPENAI_API_KEY, IMAGE_WIDTH, IMAGE_HEIGHT, IMAGES_DIR
+from config import IMAGE_WIDTH, IMAGE_HEIGHT, IMAGES_DIR
+from llm_client import LLMClient
 
 
 class ImageGenerator:
     """Generate AI images using DALL-E API based on text prompts."""
     
     def __init__(self):
-        if not OPENAI_API_KEY:
-            raise ValueError("OpenAI API key not found. Please set OPENAI_API_KEY in your environment.")
-        openai.api_key = OPENAI_API_KEY
+        self.llm_client = LLMClient()
         
         # Ensure output directory exists
         os.makedirs(IMAGES_DIR, exist_ok=True)
@@ -45,16 +43,20 @@ class ImageGenerator:
         """Generate a single image from a prompt."""
         
         try:
-            # Call DALL-E API
-            response = openai.Image.create(
-                prompt=prompt,
-                n=1,
-                size="1024x1024",  # DALL-E's available size
-                response_format="url"
-            )
+            # Generate image using the selected provider
+            image_result = self.llm_client.generate_image(prompt)
             
-            # Get the image URL
-            image_url = response['data'][0]['url']
+            # Handle different return types
+            if image_result is None:
+                # Image generation failed, use fallback
+                return self._create_fallback_image(slide_key)
+            elif isinstance(image_result, str) and image_result.startswith('http'):
+                # OpenAI returns URL
+                image_url = image_result
+            else:
+                # Hugging Face returns base64 data
+                image_path = self._save_base64_image(image_result, slide_key)
+                return image_path
             
             # Download and save the image
             image_path = self._download_and_resize_image(image_url, slide_key)
@@ -130,24 +132,84 @@ class ImageGenerator:
         return final_img
     
     def _create_fallback_image(self, slide_key: str) -> str:
-        """Create a simple fallback image if AI generation fails."""
+        """Create a beautiful fallback image if AI generation fails."""
         
         try:
-            # Create a simple gradient background
-            img = Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT), (240, 240, 240))
-            
-            # Add some basic visual elements
             from PIL import ImageDraw
+            import random
+            
+            # Create a modern gradient background
+            img = Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT), (255, 255, 255))
             draw = ImageDraw.Draw(img)
             
-            # Create a simple gradient effect
-            for y in range(IMAGE_HEIGHT):
-                color_intensity = int(240 - (y / IMAGE_HEIGHT) * 40)
-                draw.line([(0, y), (IMAGE_WIDTH, y)], fill=(color_intensity, color_intensity + 10, color_intensity + 20))
+            # Create different modern gradients based on slide type
+            if 'hero' in slide_key:
+                # Hero slide - dramatic blue to purple gradient
+                for y in range(IMAGE_HEIGHT):
+                    progress = y / IMAGE_HEIGHT
+                    r = int(50 + progress * 150)
+                    g = int(100 + progress * 80)
+                    b = int(200 + progress * 55)
+                    draw.line([(0, y), (IMAGE_WIDTH, y)], fill=(r, g, b))
+                
+                # Add modern geometric elements for hero
+                for i in range(5):
+                    x = random.randint(100, IMAGE_WIDTH - 100)
+                    y = random.randint(100, IMAGE_HEIGHT - 100)
+                    size = random.randint(20, 60)
+                    opacity = random.randint(30, 80)
+                    draw.ellipse([x-size, y-size, x+size, y+size], 
+                               fill=(255, 255, 255, opacity))
+                    
+            elif 'cta' in slide_key:
+                # CTA slide - warm orange to red gradient
+                for y in range(IMAGE_HEIGHT):
+                    progress = y / IMAGE_HEIGHT
+                    r = int(255 - progress * 50)
+                    g = int(180 - progress * 100)
+                    b = int(120 - progress * 50)
+                    draw.line([(0, y), (IMAGE_WIDTH, y)], fill=(r, g, b))
+                
+                # Add engagement elements for CTA
+                for i in range(3):
+                    x = random.randint(150, IMAGE_WIDTH - 150)
+                    y = random.randint(200, IMAGE_HEIGHT - 200)
+                    size = random.randint(30, 80)
+                    draw.rectangle([x-size, y-size, x+size, y+size], 
+                                 fill=(255, 255, 255, 40), outline=(255, 255, 255, 120))
+                    
+            else:
+                # Content slides - professional gradients with variety
+                gradients = [
+                    # Blue to teal
+                    lambda y: (int(100 + (y/IMAGE_HEIGHT)*80), int(150 + (y/IMAGE_HEIGHT)*60), int(200 + (y/IMAGE_HEIGHT)*55)),
+                    # Purple to pink
+                    lambda y: (int(150 + (y/IMAGE_HEIGHT)*50), int(100 + (y/IMAGE_HEIGHT)*80), int(200 + (y/IMAGE_HEIGHT)*55)),
+                    # Green to blue
+                    lambda y: (int(120 + (y/IMAGE_HEIGHT)*60), int(180 + (y/IMAGE_HEIGHT)*40), int(150 + (y/IMAGE_HEIGHT)*100)),
+                    # Orange to red
+                    lambda y: (int(220 + (y/IMAGE_HEIGHT)*35), int(150 + (y/IMAGE_HEIGHT)*50), int(100 + (y/IMAGE_HEIGHT)*80))
+                ]
+                
+                # Choose gradient based on slide number
+                slide_num = int(slide_key.split('_')[1]) if '_' in slide_key else 2
+                gradient_func = gradients[(slide_num - 2) % len(gradients)]
+                
+                for y in range(IMAGE_HEIGHT):
+                    r, g, b = gradient_func(y)
+                    draw.line([(0, y), (IMAGE_WIDTH, y)], fill=(r, g, b))
+                
+                # Add subtle geometric elements
+                for i in range(2):
+                    x = random.randint(100, IMAGE_WIDTH - 100)
+                    y = random.randint(150, IMAGE_HEIGHT - 150)
+                    size = random.randint(25, 45)
+                    draw.ellipse([x-size, y-size, x+size, y+size], 
+                               fill=(255, 255, 255, 20), outline=(255, 255, 255, 60))
             
             # Save the image
-            fallback_path = os.path.join(IMAGES_DIR, f"{slide_key}_fallback.png")
-            img.save(fallback_path, 'PNG')
+            fallback_path = os.path.join(IMAGES_DIR, f"{slide_key}.png")
+            img.save(fallback_path, 'PNG', quality=95)
             
             return fallback_path
             
@@ -156,12 +218,37 @@ class ImageGenerator:
             print(f"Failed to create fallback image: {str(e)}")
             return ""
     
-    def validate_api_key(self) -> bool:
-        """Validate that the OpenAI API key is working."""
+    def _save_base64_image(self, image_data: bytes, slide_key: str) -> str:
+        """Save base64 image data to file."""
         try:
-            # Make a simple API call to test the key
-            openai.Model.list()
+            # Save the image data directly
+            image_path = os.path.join(IMAGES_DIR, f"{slide_key}.png")
+            with open(image_path, 'wb') as f:
+                f.write(image_data)
+            
+            # Open and resize image
+            with Image.open(image_path) as img:
+                # Convert to RGB if needed
+                if img.mode != 'RGB':
+                    img = img.convert('RGB')
+                
+                # Resize to Instagram portrait dimensions (1080x1350)
+                resized_img = self._resize_to_instagram_format(img)
+                
+                # Save final image
+                resized_img.save(image_path, 'PNG', quality=95)
+            
+            return image_path
+            
+        except Exception as e:
+            raise Exception(f"Failed to save base64 image: {str(e)}")
+    
+    def validate_api_key(self) -> bool:
+        """Validate that the API key is working."""
+        try:
+            # Test with a simple prompt
+            test_result = self.llm_client.generate_image("test")
             return True
         except Exception as e:
-            print(f"OpenAI API key validation failed: {str(e)}")
+            print(f"API key validation failed: {str(e)}")
             return False

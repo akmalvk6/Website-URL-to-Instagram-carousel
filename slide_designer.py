@@ -56,8 +56,9 @@ class SlideDesigner:
             overlay = Image.new('RGBA', (IMAGE_WIDTH, IMAGE_HEIGHT), (0, 0, 0, 0))
             draw = ImageDraw.Draw(overlay)
             
-            # Add semi-transparent background for text readability
-            self._add_text_background(draw, 0, IMAGE_HEIGHT//3, IMAGE_WIDTH, IMAGE_HEIGHT//2, (0, 0, 0, 120))
+            # Add gradient background for text readability
+            self._add_gradient_background(draw, 0, IMAGE_HEIGHT//3, IMAGE_WIDTH, IMAGE_HEIGHT//2, 
+                                        (0, 0, 0, 160), (0, 0, 0, 100))
             
             # Add title text
             self._add_centered_text(
@@ -107,10 +108,11 @@ class SlideDesigner:
             text_start_y = IMAGE_HEIGHT // 3
             text_height = IMAGE_HEIGHT // 2
             
-            # Add semi-transparent background for text readability
-            self._add_text_background(draw, 0, text_start_y, IMAGE_WIDTH, text_height, (0, 0, 0, 140))
+            # Add gradient background for text readability
+            self._add_gradient_background(draw, 0, text_start_y, IMAGE_WIDTH, text_height, 
+                                        (0, 0, 0, 180), (0, 0, 0, 120))
             
-            # Add headline
+            # Add headline with enhanced styling
             headline = bullet.get('headline', f'Point {slide_number - 1}')
             headline_y = text_start_y + 40
             
@@ -118,13 +120,13 @@ class SlideDesigner:
                 draw,
                 headline,
                 y_position=headline_y,
-                font_size=FONT_SIZES['subtitle'],
-                color=COLORS['white'],
-                max_width=IMAGE_WIDTH - 80,
+                font_size=FONT_SIZES['subtitle'] + 4,
+                color=(255, 255, 255),
+                max_width=IMAGE_WIDTH - 100,
                 bold=True
             )
             
-            # Add main text
+            # Add main text with better formatting
             main_text = bullet.get('text', '')
             text_y = headline_y + 100
             
@@ -132,10 +134,24 @@ class SlideDesigner:
                 draw,
                 main_text,
                 y_position=text_y,
-                font_size=FONT_SIZES['body'],
-                color=COLORS['white'],
+                font_size=FONT_SIZES['body'] + 2,
+                color=(255, 255, 255),
                 max_width=IMAGE_WIDTH - 100
             )
+            
+            # Add hashtags if available
+            hashtags = bullet.get('hashtags', [])
+            if hashtags:
+                hashtag_text = ' '.join([f"#{tag}" for tag in hashtags[:3]])
+                hashtag_y = text_y + 80
+                self._add_centered_text(
+                    draw,
+                    hashtag_text,
+                    y_position=hashtag_y,
+                    font_size=FONT_SIZES['caption'],
+                    color=(200, 200, 200),
+                    max_width=IMAGE_WIDTH - 80
+                )
             
             # Add slide number indicator
             self._add_slide_indicator(draw, slide_number, len(bullet.get('hashtags', [])) + 2)
@@ -236,6 +252,19 @@ class SlideDesigner:
         """Add a semi-transparent background rectangle for text."""
         draw.rectangle([x, y, x + width, y + height], fill=color)
     
+    def _add_gradient_background(self, draw: ImageDraw.Draw, x: int, y: int, width: int, height: int, 
+                                start_color: Tuple[int, int, int, int], end_color: Tuple[int, int, int, int]):
+        """Add a gradient background for better text readability."""
+        for i in range(height):
+            # Calculate gradient
+            progress = i / height
+            r = int(start_color[0] * (1 - progress) + end_color[0] * progress)
+            g = int(start_color[1] * (1 - progress) + end_color[1] * progress)
+            b = int(start_color[2] * (1 - progress) + end_color[2] * progress)
+            a = int(start_color[3] * (1 - progress) + end_color[3] * progress)
+            
+            draw.line([(x, y + i), (x + width, y + i)], fill=(r, g, b, a))
+    
     def _add_centered_text(self, 
                           draw: ImageDraw.Draw, 
                           text: str, 
@@ -244,6 +273,41 @@ class SlideDesigner:
                           color: Tuple[int, int, int], 
                           max_width: int,
                           bold: bool = False):
+        """Add centered text with enhanced styling."""
+        
+        # Get font
+        font = self._get_font(font_size, bold)
+        
+        # Wrap text
+        lines = self._wrap_text(text, font, max_width)
+        
+        # Calculate total height
+        line_height = font_size + 10
+        total_height = len(lines) * line_height
+        
+        # Start position
+        start_y = y_position - (total_height // 2)
+        
+        # Add text shadow for better readability
+        shadow_offset = 2
+        shadow_color = (0, 0, 0, 100)
+        
+        for i, line in enumerate(lines):
+            # Get text size
+            bbox = draw.textbbox((0, 0), line, font=font)
+            text_width = bbox[2] - bbox[0]
+            
+            # Center horizontally
+            x = (IMAGE_WIDTH - text_width) // 2
+            
+            # Calculate y position
+            y = start_y + (i * line_height)
+            
+            # Draw shadow
+            draw.text((x + shadow_offset, y + shadow_offset), line, font=font, fill=shadow_color)
+            
+            # Draw main text
+            draw.text((x, y), line, font=font, fill=color)
         """Add centered text with word wrapping."""
         
         font = self._get_font(font_size, bold)
